@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>심전도 간호 RAG 튜터 (시안)</title>
+<style>
+:root{
+  --bg:#f5f6f8; --card:#fff; --line:#e4e7ec; --ink:#1e1e1e; --sub:#5f6368; --mut:#9aa1ab;
+  --blue:#1f4e79; --blue-l:#e8eff6; --red:#c0392b; --red-l:#fbeceb;
+  --ok:#1b7a4b; --ok-l:#e4f3ea; --warn:#9a6a00; --warn-l:#fdf3d7; --r:12px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:Pretendard,"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer;color:inherit}
+.app{display:grid;grid-template-rows:auto minmax(0,1fr);height:100vh}
+.top{display:flex;align-items:center;gap:16px;padding:9px 22px;background:#fff;border-bottom:1px solid var(--line)}
+.brand{font-weight:700;font-size:16px;white-space:nowrap}.brand span{color:var(--blue)}
+.demo{font-size:12px;color:var(--warn);background:var(--warn-l);border-radius:20px;padding:2px 10px;white-space:nowrap}
+.tabs{display:flex;gap:5px;margin-left:auto}
+.tabs button{min-width:34px;height:34px;border-radius:17px;border:1.5px solid var(--line);background:#fff;color:var(--sub);font-weight:700;font-size:14px;padding:0 6px}
+.tabs button.w{padding:0 13px}
+.tabs button:hover{border-color:var(--blue);color:var(--blue)}
+.tabs button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.tabs button.seen:not(.on){background:var(--blue-l);border-color:var(--blue-l);color:var(--blue)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+h4.lb,.lb{margin:0 0 6px;font-size:12px;color:var(--mut);font-weight:700;letter-spacing:.04em}
+
+/* 3단 */
+.slide{display:grid;grid-template-columns:minmax(290px,23%) minmax(0,1fr) minmax(300px,26%);gap:14px;padding:12px 22px 14px;min-height:0}
+.col{min-height:0;display:flex;flex-direction:column;gap:9px}
+/* 왼쪽: 스크롤 없이 한 화면 */
+#left{overflow:hidden}
+.wk{font-size:13px;font-weight:700;color:var(--blue)}
+.ttl{font-size:22px;line-height:1.25;font-weight:800;margin:1px 0 3px;word-break:keep-all}
+.goal{color:var(--sub);font-size:13.5px;word-break:keep-all}
+.steps{padding:8px 12px}
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:1px 6px}
+.st{display:flex;align-items:center;gap:7px;padding:2px 0;color:var(--mut);font-size:13.5px}
+.st i{flex:none;width:21px;height:21px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:11.5px;font-weight:700}
+.st.on{color:var(--ink);font-weight:700}.st.on i{background:var(--blue);border-color:var(--blue);color:#fff}
+.pt{padding:8px 12px}
+.pt .who{font-size:16px;font-weight:700}
+.pt .hx{color:var(--sub);font-size:13px;margin-bottom:6px}
+.vit{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.vit div{background:var(--bg);border-radius:8px;padding:4px 9px}
+.vit small{display:block;color:var(--sub);font-size:11.5px}
+.vit b{font-size:16px}
+.vit .bad{background:var(--red-l)}.vit .bad b{color:var(--red)}
+.pt .say{margin-top:6px;font-size:13px;color:var(--sub);border-left:3px solid var(--line);padding-left:8px}
+.ecg{padding:8px 12px 10px;flex:1;min-height:104px;max-height:190px;display:flex;flex-direction:column}
+.eh{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.eh b{font-size:13.5px}.eh small{color:var(--sub);font-size:12px}.eh .sp{flex:1}
+#rhs{flex:1;min-height:0;cursor:pointer}
+.strip{display:block;width:100%;height:100%;border-radius:6px;border:1px solid #edcaca}
+.ghost{border:1px solid var(--line);background:#fff;border-radius:7px;padding:3px 10px;font-size:12.5px;color:var(--sub)}
+.ghost:hover{border-color:var(--blue);color:var(--blue)}
+
+/* 가운데: 대화 */
+.chat{flex:1;min-height:0;display:flex;flex-direction:column}
+.chat .hd{display:flex;align-items:center;gap:8px;padding:7px 14px;border-bottom:1px solid var(--line);font-weight:700;font-size:14px}
+.chat .hd small{font-weight:400;color:var(--sub);font-size:12.5px}.chat .hd .sp{flex:1}
+.msgs{flex:1;min-height:0;overflow:auto;padding:12px 16px;display:flex;flex-direction:column;gap:7px;scroll-behavior:smooth}
+.m{display:flex;gap:8px;max-width:90%}
+.m:last-child{animation:in .3s ease}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.m .av{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700}
+.m.t .av{background:var(--blue);color:#fff}
+.m.s{align-self:flex-end;flex-direction:row-reverse}
+.m.s .av{background:#dfe3e8;color:var(--sub)}
+.bub{border-radius:13px;padding:7px 12px;font-size:14.5px;line-height:1.5;word-break:keep-all}
+.m.t .bub{background:#fff;border:1px solid var(--line);border-top-left-radius:4px}
+.m.s .bub{background:var(--blue);color:#fff;border-top-right-radius:4px}
+.m.no .bub{border-color:#e7c7c3;background:var(--red-l)}
+.srch{font-size:11.5px;color:var(--mut);margin-bottom:2px}
+.cites{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.cite{border:1px solid transparent;border-radius:14px;padding:1px 9px;font-size:12px;font-weight:700}
+.cite:hover{border-color:currentColor}
+.cite.ESC{background:var(--blue-l);color:var(--blue)}.cite.AHA{background:var(--red-l);color:var(--red)}
+.sbar{margin-top:5px;display:grid;grid-template-columns:22px 1fr;gap:3px 7px;font-size:14px}
+.sbar b{background:rgba(255,255,255,.22);border-radius:5px;text-align:center}
+.fbk{align-self:stretch;background:var(--warn-l);border-radius:10px;padding:8px 12px;font-size:14px;animation:in .3s ease}
+.fbk b{display:block;font-size:11.5px;color:var(--warn);letter-spacing:.04em}
+.ctl{display:flex;gap:8px;align-items:center;padding:8px 14px;border-top:1px solid var(--line)}
+.next{background:var(--blue);color:#fff;border:0;border-radius:9px;padding:8px 18px;font-weight:700;font-size:14.5px;white-space:nowrap}
+.prog{font-size:12.5px;color:var(--mut);white-space:nowrap}
+.ctl input{flex:1;min-width:0;border:1px solid var(--line);border-radius:9px;padding:7px 10px;font:inherit;font-size:13.5px}
+.ctl .ask{border:1px solid var(--blue);background:#fff;color:var(--blue);border-radius:9px;padding:7px 12px;font-weight:700;font-size:13.5px;white-space:nowrap}
+
+/* 오른쪽: 근거 목록 */
+.ev{flex:1;min-height:0;display:flex;flex-direction:column;padding:9px 12px}
+.evh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px}
+.evh b{font-size:14px}.evh span{font-size:12.5px;color:var(--sub)}
+.evl{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:7px;padding:2px}
+.c{text-align:left;border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:9px;padding:7px 10px;background:#fff;cursor:pointer;transition:opacity .3s}
+.c.AHA{border-left-color:var(--red)}
+.c:hover{border-color:#b9c2cd}
+.c.dim{opacity:.42}
+.c.hi{box-shadow:0 0 0 3px rgba(31,78,121,.18)}.c.AHA.hi{box-shadow:0 0 0 3px rgba(192,57,43,.18)}
+.c .r1{display:flex;align-items:center;gap:6px;margin-bottom:3px;flex-wrap:wrap}
+.c .g{font-weight:800;font-size:12.5px;color:var(--blue)}.c.AHA .g{color:var(--red)}
+.pill{font-size:11.5px;font-weight:700;border-radius:5px;padding:0 7px;white-space:nowrap}
+.pill.do{background:var(--ok-l);color:var(--ok)}.pill.may{background:var(--warn-l);color:var(--warn)}
+.pill.dont{background:var(--red-l);color:var(--red)}.pill.def{background:var(--bg);color:var(--sub)}
+.c .tx{font-size:13.5px;line-height:1.45;word-break:keep-all}
+.c .pg{margin-top:3px;font-size:11.5px;color:var(--mut);display:flex;justify-content:space-between}
+.c .pg em{font-style:normal;color:var(--blue);font-weight:700}
+.legend{font-size:11.5px;color:var(--mut);display:flex;gap:10px;flex-wrap:wrap;padding-top:7px;border-top:1px solid var(--line);margin-top:7px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+
+/* 개요 · 학습성과 */
+.over{padding:20px 26px;overflow:auto;display:flex;flex-direction:column;gap:16px}
+.over .ttl{font-size:28px}.over .goal{font-size:15px}
+.oh{display:flex;justify-content:space-between;align-items:flex-end;gap:20px}
+.og{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.oc{text-align:left;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:3px}
+.oc:hover{border-color:var(--blue);box-shadow:0 4px 14px rgba(31,78,121,.12)}
+.oc small{color:var(--blue);font-weight:700;font-size:12.5px}
+.oc b{font-size:17px;line-height:1.3;word-break:keep-all;min-height:44px}
+.oc span{color:var(--sub);font-size:13px}
+.oc i{display:block;height:5px;border-radius:3px;background:var(--bg);margin-top:6px;overflow:hidden}
+.oc u{display:block;height:100%;background:var(--blue)}
+.ob{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.pr{padding:14px 16px}
+.pr ul{margin:0;padding-left:18px}.pr li{margin-bottom:5px;font-size:14.5px;word-break:keep-all}
+.pr .no{color:var(--mut);font-size:13.5px}
+.kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kp div{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px 16px}
+.kp small{display:block;color:var(--sub);font-size:13px}
+.kp b{font-size:30px;line-height:1.2;color:var(--blue)}.kp b span{font-size:15px;color:var(--sub);font-weight:600}
+.kp em{font-style:normal;font-size:12.5px;color:var(--mut)}
+.ag{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:12px}
+.bars{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;align-items:end;height:120px;margin-top:6px}
+.bars div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px}
+.bars u{display:block;width:70%;border-radius:5px 5px 0 0;background:var(--red)}
+.bars b{font-size:14px}.bars .z{color:var(--ok)}
+.bx{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;text-align:center;font-size:12px;color:var(--sub);border-top:1px solid var(--line);padding-top:4px}
+.cap{font-size:13px;color:var(--sub);margin-top:8px}
+.tb{width:100%;border-collapse:collapse;font-size:13.5px}
+.tb th{text-align:left;color:var(--mut);font-size:12px;font-weight:700;padding:3px 8px;border-bottom:1px solid var(--line)}
+.tb td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top;word-break:keep-all}
+.tb tr:last-child td{border-bottom:0}
+.tb td:first-child{white-space:nowrap;color:var(--blue);font-weight:700}
+.pr.good{border-top:4px solid var(--ok)}.pr.weak{border-top:4px solid var(--red)}.pr.nextp{border-top:4px solid var(--blue)}
+
+/* 팝업: 원문 쪽 보기 */
+.pv{position:fixed;inset:3vh 3vw;z-index:60;display:none;flex-direction:column;background:#fff;border-radius:14px;box-shadow:0 24px 70px rgba(10,20,35,.45),0 0 0 100vmax rgba(20,30,45,.35);overflow:hidden}
+.pv.on{display:flex}
+.pvh{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.pvh b{font-size:16px}.pvh .sp{flex:1}
+.xb{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:18px;line-height:1;color:var(--sub)}
+.xb:hover{background:var(--red-l);border-color:var(--red);color:var(--red)}
+.pvb{flex:1;min-height:0;display:grid;grid-template-columns:330px minmax(0,1fr)}
+.pvs{padding:16px 18px;overflow:auto;border-right:1px solid var(--line);background:#fafbfc}
+.pvs .q{background:#fff;border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:9px;padding:11px 13px;font-size:16px;line-height:1.55;word-break:keep-all;margin-bottom:12px}
+.pvs .q.AHA{border-left-color:var(--red)}
+.pvs p{margin:0 0 10px;font-size:13.5px;color:var(--sub);word-break:keep-all}
+.pvs .where{font-size:15px;color:var(--ink);font-weight:700}
+.pvs button{border:1px solid var(--blue);background:#fff;color:var(--blue);border-radius:9px;padding:7px 14px;font-weight:700;font-size:13.5px}
+.pvf{overflow:auto;background:#525659;padding:16px}
+.pgw{position:relative;max-width:1000px;margin:0 auto;background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+.pgw img{display:block;width:100%}
+.hl{position:absolute;background:rgba(255,214,0,.36);outline:2px solid rgba(225,150,0,.95);border-radius:3px;pointer-events:none}
+.nopdf{display:grid;place-items:center;height:100%;color:var(--sub);text-align:center;padding:30px;font-size:15px}
+/* 팝업: 리듬 읽기 · 가이드 */
+.ov{position:fixed;inset:0;background:rgba(20,30,45,.4);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+.ov.on{display:flex}
+.md{position:relative;background:#fff;border-radius:16px;max-width:560px;width:100%;max-height:88vh;overflow:auto;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.md.wide{max-width:1040px}
+.md .xb{position:absolute;top:12px;right:12px}
+.md h3{margin:0 40px 12px 0;font-size:19px}
+.md h3 small{font-weight:400;font-size:13.5px;color:var(--sub);margin-left:8px}
+.md .strip{height:170px}
+.md ol{padding-left:20px;margin:0}.md li{margin-bottom:8px}
+.qz{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:14px}
+.qg{display:flex;align-items:center;gap:6px;font-size:16px}
+.qg span{color:var(--sub);font-weight:700;margin-right:2px}
+.qo{border:1px solid var(--line);background:#fff;border-radius:16px;padding:4px 14px;font-size:16px}
+.qo:hover{border-color:var(--blue)}
+.qo.ok{background:var(--ok-l);border-color:var(--ok);color:var(--ok);font-weight:700}
+.qo.ng{background:var(--red-l);border-color:var(--red);color:var(--red);text-decoration:line-through}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1e1e1e;color:#fff;padding:9px 18px;border-radius:24px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:70}
+.toast.on{opacity:1}
+/* 왼쪽 칸 압축: 리듬 스트립까지 한 화면에 */
+#left{gap:7px}
+#left .ttl{font-size:20px;margin:0 0 2px}#left .goal{font-size:12.5px;line-height:1.4}
+.steps{padding:6px 12px}.st{font-size:12.5px;padding:1px 0}.st i{width:19px;height:19px;font-size:11px}
+.pt{padding:6px 12px}.pt .who{font-size:14.5px}.pt .hx{font-size:12px;margin-bottom:4px}
+.vit{gap:4px}.vit div{padding:2px 8px;display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.vit small{font-size:11px;display:inline}.vit b{font-size:13.5px;text-align:right}
+.pt .say{margin-top:4px;font-size:12px;line-height:1.4}
+#left h4.lb{margin-bottom:3px;font-size:11px}
+.ecg{padding:6px 12px 8px;min-height:92px;max-height:200px}.eh{margin-bottom:3px}
+#rhs{min-height:58px}
+@media(max-height:660px){#left .goal,.pt .say{display:none}.top{padding:6px 22px}.slide{padding:8px 22px 10px}}
+
+@media(max-width:1100px){
+  .app{height:auto}.slide{grid-template-columns:1fr}#left{overflow:visible}.msgs{max-height:60vh}
+  .top{flex-wrap:wrap}.tabs{margin-left:0;flex-wrap:wrap}.og,.ob,.kp{grid-template-columns:1fr 1fr}.ag{grid-template-columns:1fr}
+  .pvb{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">심전도 간호 <span>RAG 튜터</span></div>
+    <span class="demo">시안 · 가상 데모 · 임상 사용 불가</span>
+    <nav class="tabs" id="tabs" aria-label="주차"></nav>
+  </header>
+  <main class="over" id="over"></main>
+  <main class="slide" id="slide">
+    <section class="col" id="left"></section>
+    <section class="col">
+      <div class="panel chat">
+        <div class="hd">학생 – 튜터 대화 <small>김지현 · 간호학과 3학년</small><span class="sp"></span>
+          <button class="ghost" id="gd">근거 확인 가이드</button><button class="ghost" id="all">전체 보기</button><button class="ghost" id="reset">처음부터</button></div>
+        <div class="msgs" id="msgs"></div>
+        <div class="ctl">
+          <button class="next" id="next">다음 ▸</button>
+          <span class="prog" id="prog"></span>
+          <input id="q" placeholder="두 지침에 직접 물어보기 (예: 아스피린, 체중, 목표 심박수)" autocomplete="off">
+          <button class="ask" id="ask">검색</button>
+        </div>
+      </div>
+    </section>
+    <section class="col">
+      <div class="panel ev">
+        <div class="evh"><b>관련 근거 자료</b><span id="evn"></span></div>
+        <div class="evl" id="evl"></div>
+        <div class="legend"><span><i style="background:var(--blue)"></i>2024 ESC</span><span><i style="background:var(--red)"></i>2023 ACC/AHA</span><span>누르면 원문 쪽이 열립니다</span></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="ov" id="ov"><div class="md" id="md"></div></div>
+<div class="pv" id="pv"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ 근거 자료 ============
+   권고 내용·등급·쪽수는 두 지침 원문에서 확인한 것이고, 문장은 우리말로 요약한 것입니다.
+   ESC = Van Gelder IC, et al. Eur Heart J. 2024;45(36):3314–3414.
+   AHA = Joglar JA, et al. J Am Coll Cardiol. 2024;83(1):109–279. */
+const EV={
+ E1:{g:'ESC',c:'I',l:'A',k:'do',p:3328,t:'심전도(12유도, 다중 유도, 단일 유도)로 확인해 임상적 심방세동을 진단한다.',kw:['심전도','ecg','진단','확진','맥박']},
+ E2:{g:'ESC',c:'I',l:'B',k:'do',p:3325,t:'치료가 크게 바뀌기 전과 후에 심방세동 증상의 영향을 평가한다.',kw:['증상','평가','두근','호흡곤란']},
+ E3:{g:'ESC',c:'I',l:'C',k:'do',p:3342,t:'CHA₂DS₂-VA 2점 이상이면 혈전색전 위험이 높은 것으로 보고 항응고 시작을 결정한다. (1점: 고려, IIa)',kw:['cha','점수','뇌졸중','위험','항응고','혈전']},
+ E4:{g:'ESC',c:'',l:'',k:'def',p:3341,t:'항응고 결정에는 성별 기준을 뺀 CHA₂DS₂-VA 점수를 쓰도록 제안한다.',kw:['성별','여성','cha','점수']},
+ E5:{g:'ESC',c:'I',l:'A',k:'do',p:3344,t:'기계판막이나 중등도 이상 승모판 협착이 없으면 비타민 K 길항제보다 DOAC을 우선한다.',kw:['doac','와파린','항응고','노악','판막']},
+ E6:{g:'ESC',c:'III',l:'A',k:'dont',p:3342,t:'항혈소판제를 항응고제의 대안으로 쓰지 않는다.',kw:['아스피린','항혈소판','aspirin']},
+ E7:{g:'ESC',c:'III',l:'B',k:'dont',p:3348,t:'출혈 위험 점수로 항응고 시작이나 중단을 결정하지 않는다. 교정 가능한 출혈 위험요인을 평가하고 관리한다. (Class I)',kw:['출혈','has-bled','hasbled','낙상','위험 점수']},
+ E8:{g:'ESC',c:'I',l:'B',k:'do',p:3351,t:'심박수 조절 1차 약물: LVEF 40% 초과는 베타차단제, 딜티아젬, 베라파밀, 디곡신. LVEF 40% 이하는 베타차단제 또는 디곡신.',kw:['심박수','베타','딜티아젬','디곡신','lvef','rate','조절','약']},
+ E9:{g:'ESC',c:'IIa',l:'B',k:'may',p:3351,t:'처음 목표는 안정 시 심박수 110회/분 미만. 증상이 계속되면 더 엄격하게 조절한다.',kw:['목표','심박수','110','rate']},
+ E10:{g:'ESC',c:'I',l:'C',k:'do',p:3355,t:'급성 혈역학적 불안정이 있으면 전기적 심율동전환을 시행한다.',kw:['불안정','혈역학','심율동전환','전기','쇼크','저혈압','cardioversion']},
+ E11:{g:'ESC',c:'I',l:'',k:'do',p:3355,t:'예정된 심율동전환 전에는 치료 용량의 항응고를 3주 이상 유지한다.',kw:['3주','심율동전환','예정','항응고']},
+ E12:{g:'ESC',c:'III',l:'C',k:'dont',p:3323,t:'심방세동이 24시간 넘게 지속되었으면 적절한 항응고나 경식도 심초음파 없이 조기 심율동전환을 하지 않는다.',kw:['24시간','심율동전환','경식도','조기']},
+ E13:{g:'ESC',c:'I',l:'B',k:'do',p:3339,t:'과체중·비만이면 체중을 10% 이상 줄인다.',kw:['체중','비만','감량','bmi']},
+ E14:{g:'ESC',c:'I',l:'B',k:'do',p:3339,t:'음주는 주 3잔(알코올 30 g) 이하로 줄인다.',kw:['음주','술','알코올']},
+ E15:{g:'ESC',c:'I',l:'B',k:'do',p:3339,t:'발작성·지속성 심방세동 환자에게 맞춤형 운동 프로그램을 권고한다.',kw:['운동','활동']},
+ E16:{g:'ESC',c:'I',l:'B',k:'do',p:3342,t:'혈전색전 위험을 주기적으로 다시 평가한다.',kw:['재평가','주기','다시']},
+ E17:{g:'ESC',c:'I',l:'C',k:'do',p:3332,t:'환자, 가족, 돌봄 제공자를 교육해 치료의 이득과 위험을 함께 논의하고 결정한다.',kw:['교육','가족','공유','의사결정','복약']},
+ E18:{g:'ESC',c:'III',l:'',k:'dont',p:3342,t:'발작성·지속성·영구형 같은 시간적 유형으로 항응고 필요 여부를 정하지 않는다.',kw:['발작성','지속성','가끔','유형']},
+ A1:{g:'AHA',c:'1',l:'A',k:'do',p:146,t:'연간 혈전색전 위험 2% 이상(CHA₂DS₂-VASc 남 2점 이상, 여 3점 이상)이면 항응고를 권고한다.',kw:['cha','점수','뇌졸중','위험','항응고','성별','여성','혈전']},
+ A2:{g:'AHA',c:'1',l:'A',k:'do',p:146,t:'중등도 이상 류마티스성 승모판 협착이나 기계판막이 없으면 와파린보다 DOAC을 권고한다.',kw:['doac','와파린','항응고','노악','판막']},
+ A3:{g:'AHA',c:'3: Harm',l:'B-R',k:'dont',p:146,t:'아스피린 단독 또는 클로피도그렐 병용을 항응고의 대안으로 쓰지 않는다.',kw:['아스피린','항혈소판','aspirin','클로피도그렐']},
+ A4:{g:'AHA',c:'3: No Benefit',l:'B-NR',k:'dont',p:141,t:'출혈 위험 점수만으로 항응고 대상 여부를 정하지 않는다. 출혈 위험요인을 찾아 교정하는 데 쓴다.',kw:['출혈','has-bled','hasbled','낙상','위험 점수']},
+ A5:{g:'AHA',c:'1',l:'C-LD',k:'do',p:188,t:'심방세동으로 혈역학적 불안정이 있으면 즉시 전기적 심율동전환을 시행한다.',kw:['불안정','혈역학','심율동전환','전기','쇼크','저혈압','cardioversion']},
+ A6:{g:'AHA',c:'1',l:'B-R',k:'do',p:175,t:'혈역학적으로 안정한 빠른 심실반응에는 베타차단제 또는 비디하이드로피리딘계 칼슘통로차단제(EF 40% 초과일 때)로 급성 심박수 조절을 한다.',kw:['심박수','베타','딜티아젬','안정','rate','조절','약','빠른']},
+ A7:{g:'AHA',c:'3: Harm',l:'B-NR',k:'dont',p:175,t:'중등도 이상 좌심실 수축기능 저하가 있으면 정맥 비디하이드로피리딘계 칼슘통로차단제를 투여하지 않는다.',kw:['딜티아젬','베라파밀','lvef','심부전','칼슘']},
+ A8:{g:'AHA',c:'2a',l:'B-R',k:'may',p:173,t:'심부전이 없는 환자의 목표 심박수는 증상에 맞추되, 대체로 안정 시 100–110회/분 미만으로 한다.',kw:['목표','심박수','110','100','rate']},
+ A9:{g:'AHA',c:'1',l:'B-R',k:'do',p:136,t:'과체중·비만(BMI 27 초과)이면 체중을 10% 이상 줄이는 것을 목표로 한다.',kw:['체중','비만','감량','bmi']},
+ A10:{g:'AHA',c:'1',l:'B-R',k:'do',p:136,t:'중등도–고강도 운동을 주 210분 목표로 한다.',kw:['운동','활동','210']},
+ A11:{g:'AHA',c:'1',l:'B-R',k:'do',p:137,t:'리듬 조절 전략을 원하는 환자는 음주를 최소화하거나 끊는다.',kw:['음주','술','알코올']},
+ A12:{g:'AHA',c:'',l:'',k:'def',p:125,t:'심방세동의 심전도 특징: 불규칙한 R-R 간격, 뚜렷한 P파 없음, 불규칙한 심방 활동(세동파).',kw:['심전도','ecg','p파','정의','rr']}
+};
+const CJ=['단서 인식','단서 분석','가설 우선순위화','해결책 생성','행동 실행','결과 평가'];
+const K={who:'K님 · 74세 여성',hx:'고혈압 · 제2형 당뇨'};
+const W=[
+{n:1,mis:[],ecg:{rate:72,af:0},fb:'챗봇의 답이 틀렸다가 아니라 출처가 없다는 점을 짚은 것이 좋았습니다.',title:'AI 답변, 근거로 확인하기',goal:'같은 질문에도 지침마다 답이 다를 수 있음을 확인한다.',hi:[],
+ pt:{who:'오리엔테이션',hx:'환자 사례 없이 근거 확인 연습',vit:[['근거 자료','지침 2편'],['분량','272쪽']],say:'2024 ESC · 2023 ACC/AHA 심방세동 지침'},
+ chat:[
+ ['s','일반 챗봇에 심방세동 환자의 뇌졸중 위험 점수를 물었더니 "여성이면 1점을 더한다"고 해요. 그대로 외우면 되나요?'],
+ ['t','외우기 전에 근거부터 볼까요. 두 지침에서 위험 점수를 다룬 근거를 찾아왔습니다. 두 근거에서 서로 다른 점이 보이나요?',['E4','A1']],
+ ['s','어… ESC 2024는 CHA₂DS₂-VA라고 쓰고, ACC/AHA 2023은 CHA₂DS₂-VASc예요. 이름이 달라요.'],
+ ['t','맞습니다. 끝의 Sc가 성별 항목입니다. ESC 2024는 성별을 뺀 점수를 제안했고, ACC/AHA 2023은 남성 2점, 여성 3점으로 기준을 달리 둡니다. 그러면 챗봇의 답은 틀린 걸까요?'],
+ ['s','틀렸다기보다… 어느 지침의 몇 년도 기준인지 말을 안 한 거네요.'],
+ ['t','정확합니다. 그래서 저는 답마다 지침 이름, 권고 등급, 쪽수를 붙입니다. 8주 동안 지현 학생이 할 일은 제 답을 믿는 것이 아니라 출처를 열어 대조하는 것입니다.'],
+ ['s','그럼 우리나라 병원에서는 둘 중 어느 쪽을 써요?'],
+ ['x','그 답은 제가 가진 두 지침 안에 없습니다. 없는 내용은 지어내지 않습니다. 실습 병원의 프로토콜과 국내 진료지침에서 확인해 보세요.'],
+ ['t','다음 주부터는 위쪽의 리듬 스트립도 함께 읽습니다. 오늘 스트립은 기준이 되는 정상 동리듬입니다. 규칙성, P파, 심박수, 판독을 차례로 눌러 확인해 보세요.']
+ ]},
+{n:2,mis:[['맥박 촉진만으로 심방세동이라고 판단함','E1']],ecg:{rate:96,af:1},fb:'가설과 확진을 구분했습니다. 스트립은 규칙성, P파, 심박수 순서로 읽는 습관을 유지하세요.',title:'불규칙한 맥박을 발견했을 때',goal:'진단 전 단계에서 놓치면 안 되는 단서를 찾는다.',hi:[0],
+ pt:{...K,vit:[['맥박','96 불규칙',1],['혈압','138/84'],['SpO₂','97%'],['호흡','18']],say:'"요즘 계단을 오르면 숨이 차고 가슴이 두근거려요."'},
+ chat:[
+ ['t','외래에서 활력징후를 재다가 이 장면을 만났습니다. 눈에 띄는 단서를 모두 말해 보세요.'],
+ ['s','맥박이 불규칙하고 96회로 조금 빨라요. 계단에서 숨이 차고 두근거린대요. 심방세동인 것 같아요.'],
+ ['t','단서는 잘 골랐습니다. 다만 "심방세동인 것 같다"는 아직 가설입니다. 맥박을 만져 본 것만으로 진단할 수 있을까요?',['E1']],
+ ['s','심전도로 확인해야 하네요. 꼭 12유도여야 하나요?'],
+ ['t','ESC 2024는 12유도, 다중 유도, 단일 유도 심전도를 모두 확인 수단으로 인정합니다. 위의 리듬 스트립이 K님의 심전도입니다. 6초 분량인데, 무엇이 보이나요?'],
+ ['s','RR 간격이 제각각이고 P파가 안 보여요. 6초 동안 QRS가 {n}개니까 심박수는 약 {r}회예요.'],
+ ['t','규칙성, P파, 심박수 순서로 잘 읽었습니다. ACC/AHA 2023의 정의에는 한 가지가 더 있습니다. 찾아보세요.',['A12']],
+ ['s','불규칙한 심방 활동, 세동파요. 그럼 저는 심첨맥박을 1분간 재고, 심전도를 찍어 담당의에게 보고하겠습니다. 증상이 언제, 어떤 활동에서 생기는지도 물어볼게요.'],
+ ['t','좋습니다. 그 증상 기록에도 근거가 있습니다. 치료가 바뀐 뒤 비교할 기준점이 오늘 기록입니다.',['E2']]
+ ]},
+{n:3,mis:[['발작성이면 항응고를 미뤄도 된다고 생각함','E18']],ecg:{rate:76,af:0},fb:'오해를 근거로 바로잡았고, 오늘 동리듬이어도 위험 평가는 그대로라는 점과 재평가 시점까지 생각했습니다.',title:'뇌졸중 위험, 점수로 읽기',goal:'단서를 점수로 바꾸고 두 지침의 기준과 대조한다.',hi:[1],
+ pt:{...K,vit:[['지난주','심방세동',1],['오늘','동리듬'],['나이','74세'],['심부전·뇌졸중','없음']],say:'"가끔만 생기는데 약을 꼭 먹어야 하나요?"'},
+ chat:[
+ ['t','지난주 심전도에서 심방세동이 확인되었습니다. 오늘 스트립은 어떻게 읽히나요?'],
+ ['s','RR 간격이 일정하고 QRS 앞마다 P파가 있어요. 약 {r}회의 동리듬이에요. 저절로 돌아왔네요.'],
+ ['t','맞습니다. 이렇게 나타났다 사라지는 것이 발작성입니다. 그러면 K님의 뇌졸중 위험을 두 지침 기준으로 각각 계산해 보세요.'],
+ ['s','ESC의 CHA₂DS₂-VA는 고혈압 1, 당뇨 1, 65–74세 1 해서 3점이에요. ACC/AHA의 CHA₂DS₂-VASc는 여성 1점을 더해 4점이고요.'],
+ ['t','계산이 정확합니다. 점수가 다르면 결론도 달라질까요?',['E3','A1']],
+ ['s','ESC는 2점 이상, ACC/AHA는 여성 3점 이상이면 항응고 권고니까… 둘 다 항응고 권고예요.'],
+ ['t','네, 점수 체계는 달라도 K님에 대한 결론은 같습니다. 그런데 K님이 "가끔만 생기는데 약을 꼭 먹어야 하나요?"라고 묻습니다.'],
+ ['s','음… 발작성이면 지속성보다 위험이 낮으니까 조금 지켜봐도 되지 않을까요?'],
+ ['t','많은 학생이 그렇게 생각합니다. 근거를 확인해 보세요.',['E18']],
+ ['s','아, 발작성인지 지속성인지로 항응고 필요를 정하지 말라고 되어 있네요. 제가 틀렸어요.'],
+ ['t','틀린 것을 근거로 바로잡는 것이 이 훈련의 목적입니다. 하나 더, K님은 내년에 75세가 됩니다.',['E16']],
+ ['s','75세 이상은 2점이라 점수가 올라가요. 한 번 계산하고 끝내면 안 되고 주기적으로 다시 평가해야겠네요.']
+ ]},
+{n:4,mis:[['불안정한 환자에게 심박수 조절 약을 먼저 떠올림','A5']],ecg:{rate:152,af:1},fb:'심박수보다 혈역학적 안정 여부를 먼저 본 판단이 핵심이었습니다.',title:'빠른 심실반응, 무엇이 먼저인가',goal:'안정과 불안정을 가르고 우선순위를 정한다.',hi:[2],
+ pt:{...K,hx:'2주 뒤 응급실 내원',vit:[['심박수','152 불규칙',1],['혈압','82/50',1],['의식','혼미',1],['SpO₂','91%',1]],say:'흉부 불편감 호소, 발병 시점 불분명'},
+ chat:[
+ ['t','2주 뒤 K님이 응급실에 왔습니다. 가능한 문제를 떠올리고 무엇이 먼저인지 정해 보세요.'],
+ ['s','6초에 QRS가 {n}개, 약 {r}회로 너무 빨라요. 간격도 불규칙하고요. 베타차단제로 심박수부터 낮춰야 할 것 같아요.'],
+ ['t','심박수에 주목한 것은 좋습니다. 그런데 혈압과 의식을 다시 보세요. 이 환자는 안정인가요, 불안정인가요?'],
+ ['s','혈압 82/50에 의식이 혼미하고 흉부 불편감까지… 혈역학적으로 불안정해요.'],
+ ['t','그 판단이 치료 방향을 가릅니다.',['E10','A5']],
+ ['s','불안정하면 두 지침 모두 즉시 전기적 심율동전환이네요. 그럼 제가 말한 심박수 조절 약은요?'],
+ ['t','이 근거의 조건을 읽어 보세요.',['A6']],
+ ['s','"혈역학적으로 안정한" 환자에게 권고하는 거였어요. 그래서 안정 여부를 먼저 물으신 거군요.'],
+ ['t','그렇습니다. 간호사로서 지금 할 일을 우선순위대로 말해 보세요.'],
+ ['s','즉시 보고하고, 산소 공급과 정맥로 확보, 심전도와 혈압 지속 감시, 제세동기와 진정 준비를 돕겠습니다. 그런데 심율동전환 전에 3주 항응고가 필요하다고 배웠는데요?'],
+ ['t','좋은 질문입니다. 3주 항응고는 예정된 심율동전환에 대한 권고이고, ESC는 불안정한 경우를 응급 전기적 심율동전환으로 따로 분류합니다.',['E11']],
+ ['x','이때 쓸 항응고제의 종류와 용량은 처방 영역이라 제가 안내하지 않습니다.']
+ ]},
+{n:5,mis:[['목표 심박수를 80회 미만으로 생각함','E9']],ecg:{rate:118,af:1},fb:'권고의 적용 대상(심부전 유무)까지 읽은 점이 돋보였습니다.',title:'심박수 조절, 환자에 맞게 고르기',goal:'환자 조건에 맞는 방안을 근거에서 찾아 만든다.',hi:[3],
+ pt:{...K,hx:'입원 3일째 · 심율동전환 후 재발',vit:[['심박수','118 불규칙',1],['혈압','124/76'],['LVEF','35%',1],['증상','경미']],say:'의식 명료, 흉통 없음'},
+ chat:[
+ ['t','K님은 안정되었지만 심방세동이 다시 나타났습니다. 심박수 조절 방안을 세우기 전에 확인할 검사 결과가 있을까요?'],
+ ['s','심초음파의 LVEF요? 왜 필요한지는 정확히 모르겠어요.'],
+ ['t','이 근거가 이유를 알려 줍니다.',['E8']],
+ ['s','LVEF에 따라 쓸 수 있는 약이 달라지네요. K님은 35%니까 베타차단제나 디곡신이에요. 그럼 딜티아젬은 안 되는 건가요?'],
+ ['t','다른 지침은 어떻게 말하는지 대조해 보세요.',['A7']],
+ ['s','ACC/AHA는 아예 "투여하지 않는다(Harm)"예요. 두 지침이 같은 방향이네요. 처방에 딜티아젬이 있으면 투약 전에 확인을 요청해야겠어요.'],
+ ['t','그것이 간호사의 안전 확인입니다. 목표 심박수는 얼마로 잡을까요?'],
+ ['s','80회 미만으로 낮춰야 하지 않나요?'],
+ ['t','근거를 보세요. 그리고 K님에게 그대로 적용할 수 있는지도 판단해 보세요.',['E9','A8']],
+ ['s','처음 목표는 안정 시 110회 미만이네요. 그런데 ACC/AHA 문장은 "심부전이 없는 환자"가 대상이라 LVEF 35%인 K님에게는 그대로 쓰기 어려워요.'],
+ ['t','적용 대상까지 읽었군요. 권고문은 누구에게 해당하는지까지 읽어야 합니다. 투약 후 관찰 계획을 세워 보세요.'],
+ ['s','투약 전후 심첨맥박과 혈압, 서맥·저혈압·어지럼, 호흡곤란과 체중 증가를 보겠습니다. 안정 시 110회 이상이 계속되거나 증상이 남으면 보고하겠습니다.']
+ ]},
+{n:6,mis:[['아스피린이 더 안전한 대안이라고 생각함','A3'],['출혈 위험 점수가 높으면 항응고를 쓰지 않는다고 생각함','E7']],ecg:{rate:92,af:1},fb:'환자의 걱정을 흘려듣지 않고 근거로 답했습니다. 교육 후 되말하기 확인도 적절합니다.',title:'항응고 시작: 교육과 안전',goal:'환자의 걱정에 근거로 답하고 안전하게 실행한다.',hi:[4],
+ pt:{...K,hx:'퇴원 전 교육 · DOAC 처방',vit:[['CHA₂DS₂-VA','3점',1],['혈압','148/88',1],['음주','주 5회',1],['판막질환','없음']],say:'"피가 안 멎는다던데 무서워요. 아스피린으로 먹으면 안 돼요?"'},
+ chat:[
+ ['t','퇴원 전 교육 시간입니다. K님의 질문에 어떻게 답하겠어요?'],
+ ['s','아스피린이 출혈이 더 적을 테니까… 주치의와 상의해 보시라고 할까요?'],
+ ['t','답하기 전에 근거를 확인합시다.',['E6','A3']],
+ ['s','두 지침 모두 아스피린을 항응고제의 대안으로 쓰지 말라고 하네요. ACC/AHA는 Harm이에요. 상의해 보시라고만 하면 안 되겠어요.'],
+ ['t','그렇습니다. 그러면 K님이 고령이고 넘어질까 걱정되니 항응고를 미루자는 의견은 어떤가요? 출혈 위험 점수가 높다면요?'],
+ ['s','점수가 높으면 안 쓰는 쪽이 안전하지 않나요?'],
+ ['t','두 근거를 읽어 보세요.',['E7','A4']],
+ ['s','점수로 시작 여부를 정하지 말고, 고칠 수 있는 출혈 위험요인을 찾아 관리하라는 거네요. K님은 혈압이 높고 술을 자주 드세요.'],
+ ['t','바로 그 두 가지가 교육의 핵심입니다. 와파린이 아니라 DOAC인 이유도 설명할 수 있나요?',['E5','A2']],
+ ['s','기계판막이나 중등도 이상 승모판 협착이 없으면 DOAC을 우선해요. K님은 판막질환이 없고요. 그런데 신장 기능이 떨어지면 용량은 어떻게 줄여요?'],
+ ['x','용량표는 ESC 2024의 Table 11(3345쪽)에 있지만, 저는 개별 환자의 용량을 계산해 드리지 않습니다. 처방과 약제부 확인 절차를 따르세요.'],
+ ['s','알겠습니다. 그럼 K님께는 아스피린으로 바꾸지 않는 이유, 출혈 징후, 혈압과 음주 관리를 설명하고, 직접 다시 말해 보시게 해서 이해를 확인하겠습니다.']
+ ]},
+{n:7,mis:[],ecg:{rate:88,af:1},fb:'목표를 숫자로 제시했고, 근거가 없는 부분은 환자에게 먼저 묻는 것으로 풀었습니다.',title:'한 달 뒤 외래: 무엇이 달라졌나',goal:'중재의 결과를 평가하고 다음 목표를 정한다.',hi:[5],
+ pt:{...K,hx:'퇴원 4주 후 외래',vit:[['심박수','88'],['혈압','146/90',1],['체중','72→71 kg',1],['음주','주 5회',1]],say:'"두근거림은 줄었어요. 약은 가끔 빼먹어요."'},
+ chat:[
+ ['t','퇴원 4주 뒤입니다. 좋아진 것과 아직 남은 것을 나눠 보세요.'],
+ ['s','심박수와 두근거림은 좋아졌어요. 혈압이 높고, 체중은 거의 그대로, 술도 그대로, 약을 가끔 빼먹으세요.'],
+ ['t','잘 나눴습니다. "체중을 줄이세요"는 목표가 아닙니다. 숫자로 말할 수 있나요?',['E13','A9']],
+ ['s','두 지침 모두 10% 이상이에요. 72 kg이면 약 7 kg, 65 kg 정도까지요.'],
+ ['t','계산이 맞습니다. 음주는요?',['E14','A11']],
+ ['s','ESC는 주 3잔 이하, ACC/AHA는 최소화하거나 끊으라고 해요. 그런데 ACC/AHA 문장에는 "리듬 조절 전략을 원하는 환자"라는 조건이 붙어 있어요.'],
+ ['t','조건까지 읽는 습관이 생겼군요. 운동은 어떻게 안내할까요?',['E15','A10']],
+ ['s','ACC/AHA는 중등도–고강도 운동 주 210분, ESC는 환자에게 맞춘 운동 프로그램이요. 그럼 약을 빼먹는 건 어떻게 하죠? 알림 앱을 권해도 되나요?'],
+ ['x','알림 앱의 효과는 검색된 근거에 없어 답하지 않겠습니다. 교육에 관한 권고는 있습니다.',['E17']],
+ ['s','가족과 돌봄 제공자까지 교육하라는 거네요. 빼먹는 이유부터 여쭙고, 따님과 함께 복약 시간을 정해 보겠습니다. 다음 방문 때 증상을 다시 평가하고요.']
+ ]},
+{n:8,mis:[],ecg:{rate:136,af:1},fb:'6단계가 한 흐름으로 이어졌고, SBAR의 항목마다 근거가 있습니다.',title:'통합 사례: 처음부터 끝까지',goal:'새 환자에게 6단계를 혼자 이어서 적용한다.',hi:[0,1,2,3,4,5],
+ pt:{who:'P님 · 68세 남성',hx:'고혈압 · 심부전(LVEF 38%) · BMI 31',vit:[['심박수','136 불규칙',1],['혈압','118/72'],['의식','명료'],['지속','3일',1]],say:'"사흘 전부터 가슴이 두근거려요." 음주 주 6회'},
+ chat:[
+ ['t','새 환자입니다. 이번에는 제가 묻지 않겠습니다. 6단계를 이어서 수행하고, 필요한 근거를 저에게 요청하세요.'],
+ ['s','단서는 불규칙한 빈맥 136회, 3일 지속, 혈압과 의식은 유지예요. 먼저 심전도로 심방세동을 확인하고요. 혈역학적으로 안정이라 응급 심율동전환 대상은 아니고, 심박수 조절과 뇌졸중 예방이 우선이라고 봅니다.'],
+ ['t','가설과 우선순위가 분명합니다. 어떤 근거가 필요한가요?'],
+ ['s','LVEF 38%에서 쓸 수 있는 심박수 조절 약과 항응고 기준을 찾아 주세요.'],
+ ['t','찾았습니다.',['E8','E3','A1']],
+ ['s','LVEF 40% 이하라 베타차단제나 디곡신이에요. CHA₂DS₂-VA는 심부전 1, 고혈압 1, 65–74세 1로 3점, 남성이라 CHA₂DS₂-VASc도 3점. 두 지침 모두 항응고 권고예요. 그런데 3일 됐으면 바로 심율동전환을 해도 되나요?'],
+ ['t','이 근거를 보세요.',['E12']],
+ ['s','24시간이 넘었으니 적절한 항응고나 경식도 심초음파 없이는 조기 심율동전환을 하지 않네요. 이제 보고하겠습니다.'],
+ ['b',[['S','68세 남성, 3일 전부터 두근거림. 심전도상 심방세동, 심박수 136회.'],['B','고혈압, 심부전(LVEF 38%). 항응고제 복용력 없음.'],['A','혈압 118/72, 의식 명료로 혈역학적으로 안정. CHA₂DS₂-VA 3점.'],['R','심박수 조절 약물과 항응고 시작 여부 확인 부탁드립니다. 딜티아젬은 LVEF 때문에 확인이 필요합니다.']]],
+ ['t','S-B-A-R마다 근거가 연결되어 있습니다. 평가 계획은 무엇인가요?'],
+ ['s','안정 시 심박수 110회 미만과 증상 변화, 출혈 징후를 보고, 체중 10% 감량과 음주 주 3잔 이하를 목표로 다음 방문에 다시 평가하겠습니다.'],
+ ['t','8주 전에는 챗봇의 답을 외우려고 했습니다. 지금은 근거를 요청하고, 조건을 읽고, 환자에게 맞는지 판단합니다. 수고했습니다.']
+ ]}
+];
+
+/* ============ 상태 ============ */
+/* 원문 쪽 그림(guidelines/pages)과 강조 위치(쪽 크기 대비 %). 그림 없이 배포하려면 PAGES를 false로 바꿉니다. */
+const PAGES=true;
+const HL={"E1":[[6.86,39.21,21.18,1.39]],"E2":[[51.24,23.65,25.28,1.39]],"E3":[[15.73,21.13,19.48,1.39]],"E4":[[88.79,79.81,5.78,1.51],[51.65,81.26,14.67,1.51]],"E5":[[6.86,13.69,26.26,1.39],[6.86,15.2,6.45,1.39]],"E6":[[51.71,19.99,22.77,1.39]],"E7":[[51.71,36.53,20.35,1.39]],"E8":[[52.66,39.78,18.99,1.39]],"E9":[[52.66,58.3,11.39,1.39]],"E10":[[52.66,14.95,28.34,1.39]],"E11":[[52.66,25.78,28.34,1.39]],"E12":[[7.82,60.18,22.3,1.39]],"E13":[[7.82,50.48,16.29,1.39]],"E14":[[7.82,64.34,16.76,1.39]],"E15":[[7.82,58.17,17.38,1.39]],"E16":[[6.86,33.47,28.18,1.39]],"E17":[[51.71,64.1,16.78,1.39]],"E18":[[51.71,26.16,15.24,1.39]],"A1":[[45.75,60.49,24.35,1.35]],"A2":[[70.91,67.06,19.38,1.35],[28.34,68.35,5.72,1.35]],"A3":[[33.87,77.9,12.33,1.35]],"A4":[[72.02,42.69,19.37,1.35]],"A5":[[65.11,60.32,21.62,1.35]],"A6":[[59.99,70.59,20.87,1.35]],"A7":[[85.89,92.14,7.17,1.35],[28.34,93.43,10.52,1.35]],"A8":[[81.25,73.31,10.97,1.35],[28.34,74.6,11.05,1.35]],"A9":[[84.06,25.91,9.0,1.35],[28.18,27.2,9.34,1.35]],"A10":[[76.34,72.06,14.21,1.35]],"A11":[[64.44,81.23,18.65,1.35]],"A12":[[41.91,60.15,11.38,1.19]]};
+const S={wk:0,pos:{},extra:{},seen:new Set(),quiz:{},saved:new Set()};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const cur=()=>W[S.wk-1];
+const gname=e=>e.g==='ESC'?'2024 ESC':'2023 ACC/AHA';
+const grade=e=>!e.c?'정의·설명':(e.g==='ESC'?`Class ${e.c}${e.l?' · Level '+e.l:''}`:`COR ${e.c} · LOE ${e.l}`);
+const gshort=e=>!e.c?'정의':(e.g==='ESC'?'Class ':'COR ')+e.c;
+const cite=e=>e.g==='ESC'?'Van Gelder IC, et al. Eur Heart J. 2024;45(36):3314–3414.':'Joglar JA, et al. J Am Coll Cardiol. 2024;83(1):109–279.';
+const pdfPage=e=>e.g==='ESC'?e.p-3313:e.p-108;
+const stepName=w=>w.hi.length===6?'6단계 통합':(w.hi.length?CJ[w.hi[0]]:'준비');
+
+/* ============ 리듬 스트립 (6초, 25 mm/s 격자) ============ */
+const ST={};
+function stripOf(n){
+  if(ST[n])return ST[n];
+  const o=W[n-1].ecg,mean=60/o.rate,b=[];let s=n*7919+13;const R=()=>(s=(s*16807)%2147483647)/2147483647;
+  const N=Math.round(o.rate/10),gp=[];for(let i=0;i<N;i++)gp.push(o.af?0.6+R()*0.8:1);
+  const sc=6/gp.reduce((a,c)=>a+c,0);let t=gp[N-1]*sc*0.5;for(let i=0;i<N;i++){b.push(t);t+=gp[i]*sc}
+  const g=(x,m,d)=>Math.exp(-((x-m)**2)/(2*d*d)),tq=Math.min(0.26,mean*0.42),pts=[];
+  for(let x=0;x<=1500;x++){const tt=x/250;let y=o.af?3.4*Math.sin(tt*39.6+1)+2.4*Math.sin(tt*57.2)+1.6*Math.sin(tt*26.4+2):0;
+    for(const k of b){const d=tt-k;if(d<-0.3||d>0.5)continue;if(!o.af)y+=9*g(d,-0.16,0.028);
+      y+=-6*g(d,-0.028,0.009)+92*g(d,0,0.011)-16*g(d,0.032,0.011)+16*g(d,tq,0.045)}
+    pts.push(x+','+(150-y).toFixed(1))}
+  const svg=`<svg class="strip" viewBox="0 0 1500 220" preserveAspectRatio="none" role="img" aria-label="6초 리듬 스트립"><defs><pattern id="sg" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#f3cfcf" stroke-width=".7"/></pattern><pattern id="lg" width="50" height="50" patternUnits="userSpaceOnUse"><rect width="50" height="50" fill="url(#sg)"/><path d="M50 0H0V50" fill="none" stroke="#e6a3a3" stroke-width="1.4"/></pattern></defs><rect width="1500" height="220" fill="#fffaf9"/><rect width="1500" height="220" fill="url(#lg)"/><polyline points="${pts.join(' ')}" fill="none" stroke="#1e1e1e" stroke-linejoin="round" vector-effect="non-scaling-stroke" style="stroke-width:1.5px"/></svg>`;
+  return ST[n]={svg,n:b.length,rate:b.length*10};
+}
+const kind=w=>!w.ecg.af?'동리듬':(stripOf(w.n).rate>100?'심방세동(빠른 심실반응)':'심방세동');
+const fill=t=>t.replace('{n}',stripOf(S.wk).n).replace('{r}',stripOf(S.wk).rate);
+function quizOf(w){const s=stripOf(w.n),rs=[s.rate-30,s.rate,s.rate+40].map(x=>x+'회');for(let i=0;i<w.n%3;i++)rs.push(rs.shift());
+  return [['규칙성',['규칙','불규칙'],w.ecg.af?'불규칙':'규칙'],['P파',['있음','없음'],w.ecg.af?'없음':'있음'],['심박수',rs,s.rate+'회'],['판독',['동리듬','심방세동','심방세동(빠른 심실반응)'],kind(w)]]}
+function ecgPanel(){
+  const w=cur(),q=S.quiz[w.n]=S.quiz[w.n]||{};
+  return `${stripOf(w.n).svg}<div class="qz">${quizOf(w).map((x,i)=>`<div class="qg"><span>${x[0]}</span>${x[1].map(o=>`<button class="qo ${q[i]===o?(o===x[2]?'ok':'ng'):''}" data-q="${i}|${o}">${o}</button>`).join('')}</div>`).join('')}</div>`;
+}
+
+/* ============ 주차 화면 ============ */
+function left(){
+  const w=cur(),p=w.pt;
+  return `<div><div class="wk">${w.n}주차 / 8주 · ${stepName(w)}</div><h1 class="ttl">${w.title}</h1><div class="goal">${w.goal}</div></div>
+  <div class="panel steps"><h4 class="lb">임상판단 6단계</h4><div class="sg">${CJ.map((c,i)=>`<div class="st ${w.hi.includes(i)?'on':''}"><i>${i+1}</i>${c}</div>`).join('')}</div></div>
+  <div class="panel pt"><h4 class="lb">${w.n===1?'이번 주':'환자'}</h4><div class="who">${p.who}</div><div class="hx">${p.hx}</div>
+  <div class="vit">${p.vit.map(v=>`<div class="${v[2]?'bad':''}"><small>${v[0]}</small><b>${v[1]}</b></div>`).join('')}</div>
+  <div class="say">${p.say}</div></div>
+  <div class="panel ecg"><div class="eh"><b>심전도 리듬 스트립</b><small>6초</small><span class="sp"></span><button class="ghost" id="rh">리듬 읽기 ▸</button></div><div id="rhs">${stripOf(w.n).svg}</div></div>`;
+}
+function msg(m){
+  let [r,t,ev]=m;if(typeof t==='string')t=fill(t);
+  if(r==='b')return `<div class="m s"><div class="av">학생</div><div class="bub">SBAR 보고<div class="sbar">${t.map(x=>`<b>${x[0]}</b><span>${x[1]}</span>`).join('')}</div></div></div>`;
+  if(r==='s')return `<div class="m s"><div class="av">학생</div><div class="bub">${t}</div></div>`;
+  const cites=ev?`<div class="cites">${ev.map(id=>`<button class="cite ${EV[id].g}" data-c="${id}">${gname(EV[id])} · ${gshort(EV[id])} · p.${EV[id].p}</button>`).join('')}</div>`:'';
+  const srch=ev?`<div class="srch">지침 2편에서 검색 → 상위 ${ev.length}개 근거</div>`:(r==='x'?'<div class="srch">검색된 근거 없음 → 답변 보류</div>':'');
+  return `<div class="m t ${r==='x'?'no':''}"><div class="av">튜터</div><div class="bub">${srch}${t}${cites}</div></div>`;
+}
+function shown(){const w=cur();return w.chat.slice(0,S.pos[w.n]||1).concat(S.extra[w.n]||[])}
+function evPanel(){
+  const w=cur(),all=[],cited=[];let last=[];
+  w.chat.concat(S.extra[w.n]||[]).forEach(m=>{if(m[0]!=='b'&&m[2])m[2].forEach(id=>{if(!all.includes(id))all.push(id)})});
+  shown().forEach(m=>{if(m[0]!=='b'&&m[2]){last=m[2];m[2].forEach(id=>{if(!cited.includes(id))cited.push(id)})}});
+  $('#evn').textContent=`${all.length}건 중 ${cited.length}건 인용됨`;
+  $('#evl').innerHTML=all.map(id=>{const e=EV[id];return `<div class="c ${e.g} ${cited.includes(id)?'':'dim'} ${last.includes(id)?'hi':''}" data-c="${id}"><div class="r1"><span class="g">${gname(e)}</span><span class="pill ${e.k}">${grade(e)}</span></div><div class="tx">${e.t}</div><div class="pg"><span>p.${e.p}</span><em>원문 보기 ›</em></div></div>`}).join('');
+  const h=$('#evl .hi');if(h)h.scrollIntoView({block:'nearest'});
+}
+
+/* ============ 개요 ============ */
+function overview(){
+  const sv=[...S.saved];
+  return `<div class="oh"><div><div class="wk">8주 중재 프로그램 · 김지현 학생 (간호학과 3학년)</div><h1 class="ttl">심전도 간호 RAG 튜터</h1><div class="goal">AI 기반 튜터와 함께 심장 건강문제를 가진 대상자 간호를 위한, 리듬 읽기부터 임상판단 6단계까지 연습합니다.</div></div><button class="next" data-w="1">1주차 시작 ▸</button></div>
+  <div class="og">${W.map(w=>`<button class="oc" data-w="${w.n}"><small>${w.n}주차 · ${stepName(w)}</small><b>${w.title}</b><span>리듬: ${kind(w)}</span><i><u style="width:${Math.round(100*(S.pos[w.n]||0)/w.chat.length)}%"></u></i></button>`).join('')}</div>
+  <div class="ob">
+   <div class="panel pr"><h4 class="lb">튜터의 원칙</h4><ul><li>검색된 근거가 있을 때만 답한다.</li><li>답마다 지침, 권고 등급, 쪽수를 붙인다.</li><li>근거에 없는 내용은 답을 보류한다.</li></ul></div>
+   <div class="panel pr"><h4 class="lb">근거 자료</h4><ul><li>2024 ESC 심방세동 지침 (101쪽)</li><li>2023 ACC/AHA/ACCP/HRS 심방세동 지침 (171쪽)</li></ul></div>
+   <div class="panel pr"><h4 class="lb">나의 근거 포트폴리오 · ${sv.length}건</h4>${sv.length?`<ul>${sv.map(id=>`<li>${gname(EV[id])} p.${EV[id].p} · ${EV[id].t.slice(0,26)}…</li>`).join('')}</ul>`:'<div class="no">근거를 눌러 원문을 확인하고 저장하면 여기에 모입니다.</div>'}</div>
+  </div>`;
+}
+
+/* ============ 학습성과 분석 (대화 기록에서 집계) ============ */
+function analysis(){
+  let sN=0,xN=0;const ids=new Set();
+  W.forEach(w=>w.chat.forEach(m=>{if(m[0]==='s'||m[0]==='b')sN++;if(m[0]==='x')xN++;if(m[0]!=='b'&&m[2])m[2].forEach(i=>ids.add(i))}));
+  const esN=[...ids].filter(i=>EV[i].g==='ESC').length,mis=W.map(w=>w.mis.length),tot=mis.reduce((a,c)=>a+c,0),mx=Math.max(...mis);
+  let qa=0,qc=0;W.forEach(w=>{const q=S.quiz[w.n]||{},Q=quizOf(w);Object.keys(q).forEach(i=>{qa++;if(q[i]===Q[i][2])qc++})});
+  return `<div class="oh"><div><div class="wk">8주 프로그램 종료 · 김지현 학생 (간호학과 3학년)</div><h1 class="ttl">학습성과 분석</h1><div class="goal">8주 동안의 학생–튜터 대화 기록에서 집계했습니다. 가상 학생의 예시 자료입니다.</div></div><button class="ghost" data-w="0">개요로</button></div>
+  <div class="kp">
+   <div><small>완료한 주차</small><b>8<span> / 8주</span></b><br><em>사례 7건 · 리듬 스트립 8개</em></div>
+   <div><small>학생 발화</small><b>${sN}<span>회</span></b><br><em>튜터가 답을 보류한 질문 ${xN}회</em></div>
+   <div><small>원문과 대조한 근거</small><b>${ids.size}<span>건</span></b><br><em>2024 ESC ${esN}건 · 2023 ACC/AHA ${ids.size-esN}건</em></div>
+   <div><small>근거로 바로잡은 오개념</small><b>${tot}<span>건</span></b><br><em>리듬 문항: ${qa?`답한 ${qa}개 중 정답 ${qc}개`:'아직 답하지 않음'}</em></div>
+  </div>
+  <div class="ag">
+   <div class="panel pr"><h4 class="lb">주차별 첫 응답의 오개념 수</h4>
+    <div class="bars">${mis.map(v=>`<div><b class="${v?'':'z'}">${v||'0'}</b><u style="height:${v?Math.round(78*v/mx):3}%;${v?'':'background:var(--ok)'}"></u></div>`).join('')}</div>
+    <div class="bx">${W.map(w=>`<span>${w.n}주</span>`).join('')}</div>
+    <div class="cap">2–6주차에는 매주 한 번 이상 근거를 보기 전에 틀린 답을 했고, 7–8주차에는 오개념 없이 수행했습니다.</div></div>
+   <div class="panel pr"><h4 class="lb">틀린 생각과 바로잡은 근거</h4>
+    <table class="tb"><tr><th>주차</th><th>단계</th><th>처음 생각</th><th>바로잡은 근거</th></tr>
+    ${W.map(w=>w.mis.map(x=>`<tr><td>${w.n}주</td><td>${stepName(w)}</td><td>${x[0]}</td><td><button class="cite ${EV[x[1]].g}" data-c="${x[1]}">${gname(EV[x[1]])} · p.${EV[x[1]].p}</button></td></tr>`).join('')).join('')}</table></div>
+  </div>
+  <div class="ob">
+   <div class="panel pr good"><h4 class="lb">잘한 부분</h4><ul>
+    <li>권고문의 조건과 적용 대상까지 읽었다. (4주 "혈역학적으로 안정한", 5주 "심부전이 없는", 7주 "리듬 조절 전략을 원하는")</li>
+    <li>틀린 생각 ${tot}건을 모두 근거를 읽고 스스로 고쳤다.</li>
+    <li>8주차에는 필요한 근거를 먼저 요청했고, SBAR 항목마다 근거를 연결했다.</li>
+    <li>리듬 스트립을 규칙성, P파, 심박수 순서로 읽었다.</li></ul></div>
+   <div class="panel pr weak"><h4 class="lb">부족한 부분</h4><ul>
+    <li>근거를 확인하기 전에 직관으로 먼저 답했다. (2–6주차)</li>
+    <li>환자 안전과 직결된 영역에 오개념이 몰렸다: 불안정 환자의 우선순위(4주), 항응고 교육(6주, 2건).</li>
+    <li>심박수 하나에 먼저 주목하고 혈압과 의식은 질문을 받은 뒤에 보았다.</li>
+    <li>지침에 없는 질문이 ${xN}회 있었다. 국내 기준, 용량, 복약 도구는 확인할 경로를 따로 익혀야 한다.</li></ul></div>
+   <div class="panel pr nextp"><h4 class="lb">다음 학습 제안</h4><ul>
+    <li>급성 상황 사례에서 "안정 여부 먼저"를 반복 연습한다.</li>
+    <li>항응고 환자 교육 시나리오를 1회 더 수행한다.</li>
+    <li>동리듬과 심방세동 외의 리듬으로 판독 범위를 넓힌다.</li>
+    <li>실습 병원의 프로토콜과 두 지침을 대조해 본다.</li></ul></div>
+  </div>`;
+}
+
+/* ============ 팝업 ============ */
+function closeLayer(k){const el=$('#'+k);el.classList.remove('on');if(k==='pv')el.innerHTML=''}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2000)}
+function modal(h,wide){$('#md').className=wide?'md wide':'md';$('#md').innerHTML=`<button class="xb" data-x="ov" aria-label="닫기">✕</button>${h}`;$('#ov').classList.add('on')}
+function ecgModal(){modal(`<h3>리듬 읽기 · ${S.wk}주차<small>6초 스트립 · QRS 개수 × 10 = 분당 심박수(어림값)</small></h3><div id="ecgm">${ecgPanel()}</div>`,1)}
+function guideModal(){modal(`<h3>근거 확인 가이드</h3><ol><li><b>핵심 주장 찾기</b> – 튜터 답변에서 확인할 문장을 하나 고릅니다.</li><li><b>원문 열기</b> – 근거를 눌러 지침의 해당 쪽을 엽니다.</li><li><b>일치 정도 판단</b> – 일치, 부분 일치, 불일치 중 무엇인지 표현의 강도까지 비교합니다.</li><li><b>등급과 대상 기록</b> – 권고 등급, 근거 수준, 적용 대상을 함께 남깁니다.</li><li><b>전문가 검토</b> – 임상 판단은 반드시 전문가와 기관 프로토콜로 최종 확인합니다.</li></ol>`)}
+function pagePop(id){
+  const e=EV[id],n=pdfPage(e),h=HL[id]||[];
+  $('#pv').innerHTML=`<div class="pvh"><b>${gname(e)} 심방세동 지침</b><span class="pill ${e.k}">${grade(e)}</span><span style="color:var(--sub);font-size:13.5px">학술지 p.${e.p} · PDF ${n}쪽</span><span class="sp"></span><button class="xb" data-x="pv" aria-label="닫기">✕</button></div>
+  <div class="pvb"><div class="pvs"><div class="lb">튜터가 찾은 근거 (우리말 요약)</div><div class="q ${e.g}">${e.t}</div>
+   <div class="lb">위치</div><p class="where">PDF ${n}쪽 · 학술지 ${e.p}쪽</p>
+   <div class="lb">서지</div><p>${cite(e)}</p>
+   <p>${h.length?'오른쪽 원문의 노란 표시가 이 근거가 시작되는 곳입니다. ':''}권고문과 등급을 직접 읽고 요약과 대조해 보세요.</p>
+   <button id="sv" data-id="${id}">${S.saved.has(id)?'저장됨 ✓':'근거 포트폴리오에 저장'}</button></div>
+   ${PAGES?`<div class="pvf" id="pvf"><div class="pgw"><img id="pgi" src="guidelines/pages/${e.g==='ESC'?'esc':'aha'}_p${n}.jpg" alt="${gname(e)} 지침 PDF ${n}쪽">${h.map(r=>`<i class="hl" style="left:${r[0]}%;top:${r[1]}%;width:${r[2]}%;height:${r[3]}%"></i>`).join('')}</div></div>`:`<div class="nopdf">이 데모에는 원문 쪽 그림이 연결되어 있지 않습니다.<br>${cite(e)} p.${e.p}에서 확인하세요.</div>`}</div>`;
+  $('#pv').classList.add('on');
+  const im=$('#pgi'),jump=()=>{const x=$('#pv .hl');if(x)$('#pvf').scrollTop=Math.max(0,x.offsetTop-$('#pvf').clientHeight*0.3)};
+  if(im){if(im.complete)jump();else im.onload=jump}
+}
+
+/* ============ 그리기 ============ */
+function render(){
+  $('#tabs').innerHTML=`<button class="w ${S.wk===0?'on':''}" data-w="0">개요</button>`+W.map(x=>`<button class="${x.n===S.wk?'on':''} ${S.seen.has(x.n)?'seen':''}" data-w="${x.n}" aria-label="${x.n}주차">${x.n}</button>`).join('')+`<button class="w ${S.wk===9?'on':''}" data-w="9">학습성과</button>`;
+  const o=S.wk===0||S.wk===9;$('#over').style.display=o?'':'none';$('#slide').style.display=o?'none':'';
+  if(o){$('#over').innerHTML=S.wk?analysis():overview();$('#over').scrollTop=0;document.title=(S.wk?'학습성과 분석 · ':'')+'심전도 간호 RAG 튜터 (시안)';return}
+  const w=cur();if(!S.pos[w.n])S.pos[w.n]=1;
+  $('#left').innerHTML=left();
+  const done=S.pos[w.n]>=w.chat.length;
+  $('#msgs').innerHTML=shown().map(msg).join('')+(done?`<div class="fbk"><b>교수자 피드백</b>${w.fb}</div>`:'');
+  $('#next').textContent=done?(S.wk<8?`${S.wk+1}주차로 ▸`:'학습성과 보기 ▸'):'다음 ▸';
+  $('#prog').textContent=`${Math.min(S.pos[w.n],w.chat.length)} / ${w.chat.length}`;
+  evPanel();
+  const b=$('#msgs');b.scrollTop=b.scrollHeight;
+  document.title=`${w.n}주차 · 심전도 간호 RAG 튜터 (시안)`;
+}
+function go(n){if(n<0||n>9)return;S.wk=n;if(n>0&&n<9)S.seen.add(n);render()}
+function next(){if(S.wk===0)return go(1);if(S.wk===9)return;const w=cur();if(S.pos[w.n]<w.chat.length){S.pos[w.n]++;render()}else go(S.wk+1)}
+
+/* ============ 직접 질문: 근거 키워드 검색 (가상 검색) ============ */
+function ask(){
+  const i=$('#q'),q=i.value.trim().toLowerCase();if(!q)return;i.value='';
+  const sc=Object.entries(EV).map(([id,e])=>[id,e.kw.reduce((n,k)=>n+(q.includes(k)?1:0),0)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
+  const ex=S.extra[S.wk]=S.extra[S.wk]||[];
+  ex.push(['s',esc(q)]);
+  ex.push(sc.length?['t','관련된 근거를 찾았습니다. 권고 등급과 적용 대상을 직접 읽고 판단해 보세요.',sc]:['x','두 지침에서 이 질문과 관련된 근거를 찾지 못했습니다. 찾지 못한 내용은 답하지 않습니다.']);
+  render();
+}
+
+/* ============ 이벤트 ============ */
+document.addEventListener('click',e=>{
+  const x=e.target.closest('[data-x]');if(x)return closeLayer(x.dataset.x);
+  const t=e.target.closest('button');
+  if(t&&t.id==='sv'){S.saved.add(t.dataset.id);t.textContent='저장됨 ✓';return toast('근거 포트폴리오에 저장했습니다')}
+  if(t&&t.dataset.q){const [i,o]=t.dataset.q.split('|');S.quiz[S.wk][i]=o;$('#ecgm').innerHTML=ecgPanel();return}
+  const c=e.target.closest('[data-c]');if(c)return pagePop(c.dataset.c);
+  if(e.target.closest('#rhs'))return ecgModal();
+  if(!t)return;
+  if(t.dataset.w)return go(+t.dataset.w);
+  if(t.id==='next')return next();
+  if(t.id==='ask')return ask();
+  if(t.id==='gd')return guideModal();
+  if(t.id==='rh')return ecgModal();
+  if(t.id==='all'){S.pos[S.wk]=cur().chat.length;return render()}
+  if(t.id==='reset'){S.pos[S.wk]=1;S.extra[S.wk]=[];S.quiz[S.wk]={};return render()}
+});
+document.addEventListener('keydown',e=>{
+  const open=['pv','ov'].find(k=>$('#'+k).classList.contains('on'));
+  if(open){if(e.key==='Escape')closeLayer(open);return}
+  if(e.target.id==='q'){if(e.key==='Enter')ask();return}
+  const fwd=[' ','Enter','ArrowRight'].includes(e.key);
+  if(e.target.tagName==='BUTTON'&&(e.key===' '||e.key==='Enter'))return;
+  if(S.wk===0){if(fwd||e.key==='PageDown'){e.preventDefault();go(1)}return}
+  if(S.wk===9){if(e.key==='ArrowLeft'||e.key==='PageUp')go(8);return}
+  if(fwd){e.preventDefault();next()}
+  else if(e.key==='ArrowLeft'){e.preventDefault();const w=cur();if(S.pos[w.n]>1){S.pos[w.n]--;render()}else go(S.wk-1)}
+  else if(e.key==='PageDown')go(S.wk+1);
+  else if(e.key==='PageUp')go(S.wk-1);
+});
+render();
+</script>
+</body>
+</html>
